@@ -1,0 +1,137 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasRole(allowed) {
+      return isSignedIn() && (
+        request.auth.token.role in allowed ||
+        (exists(/databases/$(database)/documents/staff_users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/staff_users/$(request.auth.uid)).data.role in allowed)
+      );
+    }
+
+    function isSuperAdmin() {
+      return hasRole(['admin']);
+    }
+
+    // Staff profiles: users can read own doc or Super Admin/Management can manage staff
+    match /staff_users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.role != 'admin';
+      allow update: if isSuperAdmin() || (
+        isSignedIn() && request.auth.uid == userId &&
+        request.resource.data.role == resource.data.role
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Lab settings & custom print template: read by staff, write by Super Admin
+    match /laboratory_profile/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    // Security policy, devices & logs: strict Super Admin access; 2FA challenges server-only
+    match /security_policy/{docId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /authorized_devices/{deviceId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin();
+    }
+
+    match /security_dispatch_logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow write: if false; // Written exclusively by Firebase Cloud Functions
+    }
+
+    match /two_factor_challenges/{challengeId} {
+      allow read, write: if false; // Never exposed to client browsers
+    }
+
+    // Clinical workflow collections
+    match /patients/{patientId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'receptionist', 'billing', 'technician']);
+    }
+
+    match /opd_visits/{visitId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'receptionist', 'billing']);
+    }
+
+    match /test_definitions/{testId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'billing', 'employee', 'technician']);
+    }
+
+    match /test_packages/{pkgId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'billing']);
+    }
+
+    match /lab_orders/{orderId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'receptionist', 'billing', 'technician']);
+    }
+
+    match /blood_samples/{sampleId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'technician', 'approver']);
+    }
+
+    match /test_results/{resultId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'technician', 'approver']);
+    }
+
+    match /lab_reports/{reportId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'approver']);
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isSignedIn();
+      allow create, update: if hasRole(['admin', 'management', 'billing', 'invoice', 'receptionist', 'accounts']);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /outside_labs/{labId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'technician']);
+    }
+
+    match /outside_dispatches/{dispatchId} {
+      allow read: if isSignedIn();
+      allow write: if hasRole(['admin', 'management', 'employee', 'technician']);
+    }
+
+    match /whatsapp_logs/{msgId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /notifications/{notifId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    match /audit_logs/{logId} {
+      allow read: if hasRole(['admin', 'management', 'invoice', 'accounts']);
+      allow create: if isSignedIn();
+      allow update, delete: if false;
+    }
+
+    match /kyc_audit_logs/{logId} {
+      allow read: if hasRole(['admin', 'management']);
+      allow write: if false; // Written exclusively by Firebase Cloud Functions
+    }
+  }
+}
