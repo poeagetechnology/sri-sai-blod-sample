@@ -25,6 +25,13 @@ const pendingAdminFirebaseSecrets = new Map<
   { email: string; password: string; expiresAt: number }
 >()
 
+/**
+ * TEMPORARY SWITCH: Super Admin Email 2-Step Verification.
+ * false = Super Admin signs in with email/ID + password only (no OTP, no device-binding block).
+ * Set back to true to restore compulsory 2-step verification.
+ */
+export const TWO_FACTOR_ENABLED = false
+
 export const AUTH_MAX_FAILED_ATTEMPTS = 5
 export const AUTH_LOCKOUT_DURATION_MS = 30_000
 const SESSION_TTL_REMEMBER_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
@@ -118,6 +125,86 @@ function saveRegisteredCredential(cred: StoredRegisteredCredential): void {
     (c) => c.email.toLowerCase() !== cred.email.toLowerCase() && c.userId !== cred.userId
   )
   writeJsonStorage(getLocalStore(), REGISTERED_CREDS_KEY, [cred, ...current])
+}
+
+interface CleanAccountInput {
+  name: string
+  email: string
+  phone: string
+  password: string
+  role: AccountRegistrationInput['role']
+  title?: string
+}
+
+function validateNewAccount(
+  input: AccountRegistrationInput
+): { error: string } | { clean: CleanAccountInput } {
+  const name = input.fullName.trim()
+  const email = input.email.trim().toLowerCase()
+  const phone = input.phone.replace(/\D/g, '').slice(0, 10)
+  const password = input.password
+
+  if (name.length < 2) return { error: 'Full name must be at least 2 characters.' }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: 'Please enter a valid work email address.' }
+  }
+  if (phone.length !== 10) return { error: 'Please enter a valid 10-digit mobile number.' }
+  if (!password || password.length < 6) return { error: 'Password must be at least 6 characters.' }
+
+  const emailTaken =
+    storage.getUsers().some((u) => u.email.toLowerCase() === email) ||
+    STAFF_CREDENTIALS.some((c) => c.email.toLowerCase() === email) ||
+    SEED_USERS.some((u) => u.email.toLowerCase() === email)
+  if (emailTaken) return { error: 'An account with this email already exists.' }
+
+  return { clean: { name, email, phone, password, role: input.role, title: input.title } }
+}
+
+function persistNewAccount(
+  clean: CleanAccountInput,
+  options: { selfRegistered: boolean }
+): StaffUser {
+  const userId = `usr-self-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+  const newUser: StaffUser = {
+    id: userId,
+    name: clean.name,
+    role: clean.role,
+    accessCategory: getAccessCategoryLabel(clean.role),
+    email: clean.email,
+    phone: clean.phone,
+    title: clean.title?.trim() || getDefaultTitleForRole(clean.role),
+    selfRegistered: options.selfRegistered,
+    createdAt: new Date().toISOString(),
+  }
+
+  const salt = `salt-${Date.now()}-${Math.floor(Math.random() * 100000)}`
+  saveRegisteredCredential({
+    userId,
+    email: clean.email,
+    salt,
+    passwordHash: hashPasswordSync(salt, clean.password),
+  })
+
+  storage.saveUsers([...storage.getUsers(), newUser])
+
+  if (firebaseBackendService.isConfigured()) {
+    void firebaseBackendService.registerFirebaseAuthUser(
+      clean.email,
+      clean.password,
+      clean.name,
+      newUser
+    )
+    void firebaseBackendService.endpoints.registerAccount({
+      fullName: clean.name,
+      email: clean.email,
+      phone: clean.phone,
+      role: clean.role,
+      password: clean.password,
+      title: newUser.title,
+    })
+  }
+
+  return newUser
 }
 
 export const authService = {
@@ -425,6 +512,57 @@ export const authService = {
       }
     }
 
+    // 2-Step Verification temporarily disabled: sign the Super Admin in directly.
+    // The session is flagged twoFactorVerified so admin-only routes keep working.
+    if (!TWO_FACTOR_ENABLED) {
+      if (isDevicePermitted) {
+        securityService.touchDeviceLastSeen(fingerprint)
+      } else if (policy.enforceDeviceBinding) {
+        // Authorize this workstation now (normally done by the 2FA step). Without this,
+        // getActiveSession() rejects the session on the next sync and logs the user out.
+        const approval = securityService.approveDevice(fingerprint, foundUser.name, {
+          preVerifiedTwoFactor: true,
+          notes: 'Authorized at Super Admin sign-in while 2-step verification is disabled',
+        })
+        if (!approval.success) {
+          return {
+            success: false,
+            deviceBlocked: true,
+            error: approval.error || 'Unable to authorize this device.',
+          }
+        }
+      }
+      const session = this.saveSession(foundUser, rememberMe, now, true)
+
+      if (firebaseBackendService.isConfigured()) {
+        void firebaseBackendService.signInFirebaseEmailPassword(
+          foundUser.email,
+          cleanPassword,
+          foundUser
+        )
+        void firebaseBackendService.endpoints.login({
+          identifier: foundUser.email,
+          fingerprint,
+        })
+      }
+
+      auditService.log(
+        foundUser.name,
+        foundUser.role,
+        'SIGN_IN',
+        'Auth',
+        foundUser.id,
+        `Super Admin ${foundUser.name} signed in without 2-step verification (temporarily disabled) on ${fingerprint.deviceLabel}`,
+        foundUser.id
+      )
+
+      return {
+        success: true,
+        user: foundUser,
+        session,
+      }
+    }
+
     // Super Admin login: Compulsory 2-Step Verification via Email ID,
     // plus immediate SMS/Email alert if signing in from an unrecognized device/OS.
     let deviceBlocked = false
@@ -576,34 +714,11 @@ export const authService = {
   },
 
   registerAccount(input: AccountRegistrationInput): AccountRegistrationResult {
-    const cleanName = input.fullName.trim()
-    const cleanEmail = input.email.trim().toLowerCase()
-    const cleanPhone = input.phone.replace(/\D/g, '').slice(0, 10)
-    const cleanPassword = input.password
-    const role = input.role
-
-    if (cleanName.length < 2) {
-      return { success: false, error: 'Full name must be at least 2 characters.' }
-    }
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return { success: false, error: 'Please enter a valid work email address.' }
-    }
-    if (cleanPhone.length !== 10) {
-      return { success: false, error: 'Please enter a valid 10-digit mobile number.' }
-    }
-    if (!cleanPassword || cleanPassword.length < 6) {
-      return { success: false, error: 'Password must be at least 6 characters.' }
-    }
-
-    const existingUsers = storage.getUsers()
-    const emailTaken =
-      existingUsers.some((u) => u.email.toLowerCase() === cleanEmail) ||
-      STAFF_CREDENTIALS.some((c) => c.email.toLowerCase() === cleanEmail) ||
-      SEED_USERS.some((u) => u.email.toLowerCase() === cleanEmail)
-
-    if (emailTaken) {
-      return { success: false, error: 'An account with this email already exists.' }
-    }
+    const validated = validateNewAccount(input)
+    if ('error' in validated) return { success: false, error: validated.error }
+    const { clean } = validated
+    const cleanEmail = clean.email
+    const role = clean.role
 
     const policy = securityService.getPolicy()
     const fingerprint = deviceFingerprintService.getCurrentDeviceFingerprint()
@@ -641,47 +756,8 @@ export const authService = {
       }
     }
 
-    const nowIso = new Date().toISOString()
-    const userId = `usr-self-${Date.now()}-${Math.floor(Math.random() * 1000)}`
+    const newUser = persistNewAccount(clean, { selfRegistered: true })
     const accessCategory = getAccessCategoryLabel(role)
-    const newUser: StaffUser = {
-      id: userId,
-      name: cleanName,
-      role,
-      accessCategory,
-      email: cleanEmail,
-      phone: cleanPhone,
-      title: input.title?.trim() || getDefaultTitleForRole(role),
-      selfRegistered: true,
-      createdAt: nowIso,
-    }
-
-    const salt = `salt-${Date.now()}-${Math.floor(Math.random() * 100000)}`
-    saveRegisteredCredential({
-      userId,
-      email: cleanEmail,
-      salt,
-      passwordHash: hashPasswordSync(salt, cleanPassword),
-    })
-
-    storage.saveUsers([...existingUsers, newUser])
-
-    if (firebaseBackendService.isConfigured()) {
-      void firebaseBackendService.registerFirebaseAuthUser(
-        cleanEmail,
-        cleanPassword,
-        cleanName,
-        newUser
-      )
-      void firebaseBackendService.endpoints.registerAccount({
-        fullName: cleanName,
-        email: cleanEmail,
-        phone: cleanPhone,
-        role,
-        password: cleanPassword,
-        title: newUser.title,
-      })
-    }
 
     auditService.log(
       newUser.name,
@@ -719,5 +795,35 @@ export const authService = {
       user: newUser,
       session,
     }
+  },
+
+  /**
+   * Super Admin creates a staff account from the admin panel.
+   * Unlike registerAccount this never touches the current session or device approvals.
+   */
+  createStaffAccount(
+    input: Omit<AccountRegistrationInput, 'twoFactorChallengeId' | 'twoFactorCode'>,
+    actor: StaffUser
+  ): AccountRegistrationResult {
+    if (actor.role !== 'admin') {
+      return { success: false, error: 'Only a Super Admin can add staff accounts.' }
+    }
+
+    const validated = validateNewAccount(input)
+    if ('error' in validated) return { success: false, error: validated.error }
+
+    const newUser = persistNewAccount(validated.clean, { selfRegistered: false })
+
+    auditService.log(
+      actor.name,
+      actor.role,
+      'CREATE_STAFF_ACCOUNT',
+      'Account',
+      newUser.id,
+      `Super Admin ${actor.name} created ${newUser.accessCategory} account for ${newUser.name} (${newUser.email})`,
+      actor.id
+    )
+
+    return { success: true, user: newUser }
   },
 }

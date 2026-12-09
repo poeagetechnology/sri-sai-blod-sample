@@ -30,7 +30,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
-  const { currentUser, session, switchRole, hasPermission } = useAuth()
+  const { currentUser, hasPermission } = useAuth()
   const { profile, samples, orders, unreadNotificationsCount } = useLaboratory()
 
   const activeSamplesCount = samples.filter(
@@ -127,7 +127,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
         </p>
       </div>
 
-      {/* Role Switcher for seamless workflow testing */}
+      {/* Active role (read-only) */}
       <div className="p-3 border-t border-slate-800 bg-slate-950/80">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-300">
@@ -139,28 +139,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ onCloseMobile }) => {
           </span>
         </div>
 
-        {session?.twoFactorVerified ? (
-          <select
-            value={currentUser.role}
-            onChange={(e) => switchRole(e.target.value as any)}
-            aria-label="Preview staff role"
-            className="w-full text-xs bg-slate-900 text-slate-200 border border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-teal-500"
-          >
-            <option value="admin">Super Admin (Dr. Rajesh)</option>
-            <option value="management">Management (Operations)</option>
-            <option value="employee">Employee (Lab / Front Desk)</option>
-            <option value="billing">Billing (POS Counter)</option>
-            <option value="invoice">Invoice (Accounts & Ledger)</option>
-            <option value="receptionist">Receptionist (Priya S.)</option>
-            <option value="technician">Lab Technician (Murugan K.)</option>
-            <option value="approver">Report Approver (Dr. Senthilkumar)</option>
-            <option value="accounts">Accounts Staff (Anitha R.)</option>
-          </select>
-        ) : (
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
-            {currentUser.title}
-          </div>
-        )}
+        <div className="px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-slate-300">
+          {currentUser.title}
+        </div>
 
         <div className="mt-2 text-[10px] text-slate-400 flex items-center justify-between">
           <span className="truncate">{currentUser.name}</span>

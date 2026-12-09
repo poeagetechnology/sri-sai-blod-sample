@@ -21,6 +21,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { formatDateTime } from '@/lib/utils'
+import { StaffAccountsPanel } from './StaffAccountsPanel'
 import { ApprovedDevice, SuperAdminSecurityPolicy, TwoFactorChallenge } from '@/types'
 
 export const SuperAdminSecurityPage: React.FC = () => {
@@ -401,6 +402,9 @@ export const SuperAdminSecurityPage: React.FC = () => {
           </CardContent>
         </Card>
       </div>
+
+      {/* Staff Accounts: add staff + list */}
+      <StaffAccountsPanel />
 
       {/* Approved & Pending Devices Table */}
       <Card>

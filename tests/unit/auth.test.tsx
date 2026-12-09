@@ -111,6 +111,58 @@ describe('Production Authentication, 2FA & Device Control', () => {
     vi.useRealTimers()
   })
 
+  it('keeps the Super Admin signed in after a password-only login (2FA disabled)', () => {
+    const fingerprint = deviceFingerprintService.getCurrentDeviceFingerprint()
+    // Another device is already approved, so the current one is unrecognized.
+    securityService.approveDevice(
+      { ...fingerprint, deviceId: 'DEV-OTHER-0001', hardwareSignature: 'other-sig' },
+      'Dr. Rajesh',
+      { preVerifiedTwoFactor: true }
+    )
+
+    const result = authService.authenticate('joydepth001@gmail.com', 'admin123', false)
+    expect(result.success).toBe(true)
+    expect(result.requiresTwoFactor).toBeUndefined()
+
+    // getActiveSession runs on every focus/storage sync; it must not clear the session.
+    expect(authService.getActiveSession()?.user.role).toBe('admin')
+    expect(authService.getActiveSession()?.session.twoFactorVerified).toBe(true)
+    expect(securityService.isDevicePermitted(fingerprint)).toBe(true)
+  })
+
+  it('lets only the Super Admin add staff, without changing the admin session', () => {
+    const admin = storage.getUsers().find((u) => u.role === 'admin')!
+    const nonAdmin = storage.getUsers().find((u) => u.role !== 'admin')!
+    const input = {
+      fullName: 'Karthik R',
+      email: 'karthik@srisaisakthilab.com',
+      phone: '9876543210',
+      role: 'billing' as const,
+      password: 'Billing@2026',
+    }
+
+    expect(authService.createStaffAccount(input, nonAdmin).success).toBe(false)
+    expect(storage.getUsers().some((u) => u.email === input.email)).toBe(false)
+
+    authService.authenticate('joydepth001@gmail.com', 'admin123', false)
+    const created = authService.createStaffAccount(input, admin)
+    expect(created.success).toBe(true)
+    expect(created.session).toBeUndefined()
+    expect(authService.getActiveSession()?.user.id).toBe(admin.id)
+    expect(storage.getUsers().some((u) => u.email === input.email)).toBe(true)
+
+    // Duplicate email and weak password are rejected
+    expect(authService.createStaffAccount(input, admin).success).toBe(false)
+    expect(
+      authService.createStaffAccount({ ...input, email: 'x@y.com', password: '123' }, admin).success
+    ).toBe(false)
+
+    // The new account can sign in
+    authService.clearSession()
+    const login = authService.authenticate(input.email, input.password, false)
+    expect(login.success || login.deviceBlocked).toBe(true)
+  })
+
   it('rejects empty credentials, role-only logins, and universal backdoor passwords', () => {
     expect(authService.authenticate('', 'admin123').success).toBe(false)
     expect(authService.authenticate('joydepth001@gmail.com', '').success).toBe(false)
