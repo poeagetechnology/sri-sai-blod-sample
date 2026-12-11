@@ -31,8 +31,11 @@ export interface StaffUser {
   createdAt?: string
 }
 
+export type PatientType = 'OP' | 'IP'
+
 export interface Patient {
   id: string
+  patientType?: PatientType // OP = Out-Patient, IP = In-Patient (missing means OP)
   patientId: string // e.g., PID-2026-0001
   fullName: string
   mobileNumber: string
@@ -113,7 +116,10 @@ export interface TestDefinition {
   category: TestCategory
   sampleType: string
   tubeType: SpecimenTubeType
-  standardPrice: number
+  standardPrice: number // selling price, before GST
+  mrp?: number // Maximum Retail Price
+  ptr?: number // Price To Retailer (internal, never printed on bills)
+  gstPercent?: number
   turnaroundHours: number
   description?: string
   processingMethod: 'In-House' | 'Outside Lab'
@@ -126,7 +132,10 @@ export interface TestPackage {
   id: string
   code: string
   name: string
-  price: number
+  price: number // selling price, before GST
+  mrp?: number
+  ptr?: number
+  gstPercent?: number
   testIds: string[]
   description: string
   fastingRequired?: boolean
@@ -315,6 +324,8 @@ export interface InvoiceItem {
   unitPrice: number
   discount: number
   netPrice: number
+  mrp?: number
+  gstPercent?: number
 }
 
 export interface PaymentTransaction {

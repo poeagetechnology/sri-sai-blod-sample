@@ -7,7 +7,7 @@ import { patientService } from '@/services/patientService'
 import { kycService } from '@/services/kycService'
 import { useLaboratory } from '@/context/LaboratoryContext'
 import { useAuth } from '@/context/AuthContext'
-import { Patient } from '@/types'
+import { Patient, PatientType } from '@/types'
 import { AlertCircle, Users, Phone, MapPin, ShieldCheck } from 'lucide-react'
 import { formatPatientLocation, normalizePatientName } from '@/lib/utils'
 
@@ -21,6 +21,7 @@ export const NewPatientModal: React.FC<NewPatientModalProps> = ({ isOpen, onClos
   const { patients, refreshData } = useLaboratory()
   const { currentUser } = useAuth()
 
+  const [patientType, setPatientType] = useState<PatientType>('OP')
   const [fullName, setFullName] = useState('')
   const [mobileNumber, setMobileNumber] = useState('')
   const [whatsappNumber, setWhatsappNumber] = useState('')
@@ -101,6 +102,7 @@ export const NewPatientModal: React.FC<NewPatientModalProps> = ({ isOpen, onClos
     try {
       const created = patientService.createPatient(
         {
+          patientType,
           fullName: fullName.trim(),
           mobileNumber,
           whatsappNumber: sameAsMobile ? mobileNumber : whatsappNumber,
@@ -124,6 +126,7 @@ export const NewPatientModal: React.FC<NewPatientModalProps> = ({ isOpen, onClos
       if (onSuccess) onSuccess(created)
 
       // Reset form
+      setPatientType('OP')
       setFullName('')
       setMobileNumber('')
       setWhatsappNumber('')
@@ -216,6 +219,35 @@ export const NewPatientModal: React.FC<NewPatientModalProps> = ({ isOpen, onClos
             </div>
           </div>
         )}
+
+        {/* Patient Type: Out-Patient / In-Patient */}
+        <fieldset>
+          <legend className="text-xs font-semibold text-slate-700 mb-1.5">
+            Patient Type <span className="text-rose-500">*</span>
+          </legend>
+          <div className="flex gap-2">
+            {(['OP', 'IP'] as const).map((type) => (
+              <label
+                key={type}
+                className={`flex items-center gap-2 px-3 py-2 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  patientType === type
+                    ? 'bg-teal-50 border-teal-500 text-teal-900'
+                    : 'bg-white border-slate-300 text-slate-600'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="patientType"
+                  value={type}
+                  checked={patientType === type}
+                  onChange={() => setPatientType(type)}
+                  className="text-teal-600 focus:ring-teal-500"
+                />
+                <span>{type === 'OP' ? 'OP (Out-Patient)' : 'IP (In-Patient)'}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
 
         {/* Row 1: Full Name & Mobile */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

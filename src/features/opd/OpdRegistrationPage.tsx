@@ -4,7 +4,7 @@ import {
   ClipboardList,
   Search,
   CheckCircle2,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   UserPlus,
   MapPin,
   Phone,

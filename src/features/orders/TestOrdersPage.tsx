@@ -6,7 +6,7 @@ import {
   Filter,
   Plus,
   FlaskConical,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   FileCheck2,
   Clock,
   ArrowRight,

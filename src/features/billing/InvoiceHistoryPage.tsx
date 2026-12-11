@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import {
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   Search,
   Filter,
   Printer,

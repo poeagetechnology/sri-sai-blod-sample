@@ -8,7 +8,7 @@ import {
   Download,
   Eye,
   Clock,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   MapPin,
 } from 'lucide-react'
 import { useLaboratory } from '@/context/LaboratoryContext'

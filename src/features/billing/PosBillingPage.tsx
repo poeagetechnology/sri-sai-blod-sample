@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import {
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   Search,
   Plus,
   Trash2,
@@ -31,6 +31,8 @@ import {
   getDuplicateNameSet,
   isDuplicatePatientName,
 } from '@/lib/utils'
+import { calculateGst, GstMode } from '@/lib/pricing'
+import { PriceBreakup } from '@/components/pricing/PriceBreakup'
 import {
   TestDefinition,
   TestPackage,
@@ -67,7 +69,7 @@ export const PosBillingPage: React.FC = () => {
   const [cartItems, setCartItems] = useState<InvoiceItem[]>([])
   const [cartPriceDrafts, setCartPriceDrafts] = useState<Record<string, string>>({})
   const [discountAmount, setDiscountAmount] = useState<number>(0)
-  const [taxPercent, setTaxPercent] = useState<number>(0)
+  const [gstMode, setGstMode] = useState<GstMode>('auto')
 
   // Payment inputs
   const [paymentMethod, setPaymentMethod] = useState<PaymentTransaction['paymentMethod']>('Cash')
@@ -136,7 +138,7 @@ export const PosBillingPage: React.FC = () => {
   const subtotal = cartItems.reduce((sum, item) => sum + item.netPrice, 0)
   const effectiveDiscount = Math.min(subtotal, Math.max(0, discountAmount))
   const taxableAmount = Math.max(0, subtotal - effectiveDiscount)
-  const taxAmount = Math.round(taxableAmount * (taxPercent / 100))
+  const { taxAmount, taxPercent } = calculateGst(cartItems, effectiveDiscount, gstMode)
   const totalAmount = taxableAmount + taxAmount
 
   const paidAmountInput =
@@ -155,6 +157,8 @@ export const PosBillingPage: React.FC = () => {
       unitPrice: test.standardPrice,
       discount: 0,
       netPrice: test.standardPrice,
+      mrp: test.mrp,
+      gstPercent: test.gstPercent,
     }
     setCartItems((prev) => [...prev, newItem])
     setPaidAmountOverride(null)
@@ -172,6 +176,8 @@ export const PosBillingPage: React.FC = () => {
       unitPrice: pkg.price,
       discount: 0,
       netPrice: pkg.price,
+      mrp: pkg.mrp,
+      gstPercent: pkg.gstPercent,
     }
 
     setCartItems((prev) => [...prev, packageItem])
@@ -340,7 +346,7 @@ export const PosBillingPage: React.FC = () => {
         order.orderNumber,
         cartItems,
         effectiveDiscount,
-        taxPercent,
+        gstMode,
         initialPayment,
         currentUser.name
       )
@@ -775,6 +781,12 @@ export const PosBillingPage: React.FC = () => {
                       <h4 className="text-xs font-semibold text-slate-900 mt-1 truncate">
                         {test.name}
                       </h4>
+                      <PriceBreakup
+                        price={test.standardPrice}
+                        mrp={test.mrp}
+                        ptr={test.ptr}
+                        gstPercent={test.gstPercent}
+                      />
                     </button>
 
                     <div className="text-right shrink-0 flex flex-col items-end gap-1">
@@ -956,17 +968,25 @@ export const PosBillingPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-3">
                   <label className="text-slate-600 text-xs">GST / Tax (%):</label>
                   <select
-                    value={taxPercent}
+                    value={gstMode}
+                    aria-label="GST rate"
                     onChange={(e) => {
-                      setTaxPercent(Number(e.target.value))
+                      setGstMode(e.target.value === 'auto' ? 'auto' : Number(e.target.value))
                       setPaidAmountOverride(null)
                     }}
                     className="w-24 rounded border border-slate-300 bg-white px-2 py-1 text-right text-xs font-mono focus:outline-none focus:ring-1 focus:ring-teal-600"
                   >
+                    <option value="auto">As per test</option>
                     <option value={0}>0% Exempt</option>
                     <option value={5}>5% GST</option>
                     <option value={12}>12% GST</option>
+                    <option value={18}>18% GST</option>
                   </select>
+                </div>
+
+                <div className="flex justify-between text-slate-600">
+                  <span>GST Amount ({taxPercent}%):</span>
+                  <span className="font-mono font-semibold">{formatINR(taxAmount)}</span>
                 </div>
 
                 {/* Total */}

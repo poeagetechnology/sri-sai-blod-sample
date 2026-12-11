@@ -316,6 +316,7 @@ export function buildPrintableInvoiceHtml(
         <tr>
           <th>#</th>
           <th>Investigation Description</th>
+          <th class="num">MRP</th>
           <th class="num">Unit Price</th>
           <th class="num">Net</th>
         </tr>
@@ -327,6 +328,7 @@ export function buildPrintableInvoiceHtml(
           <tr>
             <td class="mono">${idx + 1}</td>
             <td>${escapeHtml(item.description)}</td>
+            <td class="num">${item.mrp !== undefined ? escapeHtml(formatINR(item.mrp)) : '-'}</td>
             <td class="num">${escapeHtml(formatINR(item.unitPrice))}</td>
             <td class="num"><strong>${escapeHtml(formatINR(item.netPrice))}</strong></td>
           </tr>`

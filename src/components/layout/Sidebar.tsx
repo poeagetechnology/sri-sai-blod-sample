@@ -7,7 +7,7 @@ import {
   FlaskConical,
   TestTubes,
   FileSpreadsheet,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   FileText,
   FileCheck2,
   Share2,

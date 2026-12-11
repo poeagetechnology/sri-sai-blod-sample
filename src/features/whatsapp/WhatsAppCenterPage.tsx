@@ -9,7 +9,7 @@ import {
   ExternalLink,
   Phone,
   FileText,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   Settings,
   RefreshCw,
 } from 'lucide-react'

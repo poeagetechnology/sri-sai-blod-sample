@@ -6,7 +6,7 @@ import {
   Plus,
   Phone,
   MessageSquare,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   Eye,
   Filter,
   MapPin,
@@ -32,6 +32,7 @@ export const PatientDirectoryPage: React.FC = () => {
 
   const [search, setSearch] = useState('')
   const [genderFilter, setGenderFilter] = useState<string>('All')
+  const [typeFilter, setTypeFilter] = useState<'All' | 'OP' | 'IP'>('All')
   const [modalOpen, setModalOpen] = useState(false)
 
   const duplicateNames = useMemo(() => getDuplicateNameSet(patients), [patients])
@@ -48,7 +49,8 @@ export const PatientDirectoryPage: React.FC = () => {
       p.pincode.includes(search.trim())
 
     const matchesGender = genderFilter === 'All' || p.gender === genderFilter
-    return matchesSearch && matchesGender
+    const matchesType = typeFilter === 'All' || (p.patientType || 'OP') === typeFilter
+    return matchesSearch && matchesGender && matchesType
   })
 
   return (
@@ -74,6 +76,24 @@ export const PatientDirectoryPage: React.FC = () => {
             Register Patient
           </Button>
         )}
+      </div>
+
+      {/* OP / IP division */}
+      <div className="flex items-center gap-1.5 p-1 bg-slate-200/80 rounded-xl w-fit">
+        {(['All', 'OP', 'IP'] as const).map((type) => (
+          <button
+            key={type}
+            type="button"
+            aria-pressed={typeFilter === type}
+            onClick={() => setTypeFilter(type)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              typeFilter === type ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
+            }`}
+          >
+            {type === 'All' ? 'All Patients' : type === 'OP' ? 'OP (Out-Patient)' : 'IP (In-Patient)'}{' '}
+            ({type === 'All' ? patients.length : patients.filter((p) => (p.patientType || 'OP') === type).length})
+          </button>
+        ))}
       </div>
 
       {/* Search and Filters */}
@@ -149,6 +169,9 @@ export const PatientDirectoryPage: React.FC = () => {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="font-semibold text-slate-900">{p.fullName}</p>
+                        <Badge variant={p.patientType === 'IP' ? 'purple' : 'teal'} size="sm">
+                          {p.patientType || 'OP'}
+                        </Badge>
                         {isDup && (
                           <Badge variant="amber" size="sm">
                             Same Name

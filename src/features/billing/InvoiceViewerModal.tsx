@@ -171,6 +171,7 @@ export const InvoiceViewerModal: React.FC<InvoiceViewerModalProps> = ({ invoice,
               <tr>
                 <th className="py-2 px-3">#</th>
                 <th className="py-2 px-3">Investigation Description</th>
+                <th className="py-2 px-3 text-right">MRP</th>
                 <th className="py-2 px-3 text-right">Price</th>
                 <th className="py-2 px-3 text-right">Net</th>
               </tr>
@@ -181,6 +182,9 @@ export const InvoiceViewerModal: React.FC<InvoiceViewerModalProps> = ({ invoice,
                   <td className="py-2.5 px-3 text-slate-400 font-mono">{idx + 1}</td>
                   <td className="py-2.5 px-3 font-semibold text-slate-800">
                     {item.description}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-500">
+                    {item.mrp !== undefined ? formatINR(item.mrp) : '-'}
                   </td>
                   <td className="py-2.5 px-3 text-right font-mono text-slate-600">
                     {formatINR(item.unitPrice)}

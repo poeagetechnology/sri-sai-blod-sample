@@ -9,7 +9,7 @@ import {
   Clock,
   ClipboardList,
   FlaskConical,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   FileCheck2,
   FileText,
   Activity,
@@ -27,12 +27,14 @@ import { Badge } from '@/components/ui/Badge'
 import { Tabs } from '@/components/ui/Tabs'
 import { formatDate, formatDateTime, formatINR, formatPatientLocation } from '@/lib/utils'
 import { whatsappService } from '@/services/whatsappService'
+import { patientService } from '@/services/patientService'
+import { PatientType } from '@/types'
 
 export const PatientDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { patients, opdVisits, orders, samples, reports, invoices } = useLaboratory()
-  const { hasPermission } = useAuth()
+  const { patients, opdVisits, orders, samples, reports, invoices, refreshData } = useLaboratory()
+  const { currentUser, hasPermission } = useAuth()
 
   const [activeTab, setActiveTab] = useState('overview')
 
@@ -92,6 +94,9 @@ export const PatientDetailPage: React.FC = () => {
                 {patient.fullName}
               </h1>
               <Badge variant="teal">{patient.patientId}</Badge>
+              <Badge variant={patient.patientType === 'IP' ? 'purple' : 'emerald'}>
+                {patient.patientType === 'IP' ? 'IP (In-Patient)' : 'OP (Out-Patient)'}
+              </Badge>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Registered on {formatDate(patient.registrationDate)} • {patient.totalVisits} total visits
@@ -174,6 +179,29 @@ export const PatientDetailPage: React.FC = () => {
               <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500">Patient ID</span>
                 <span className="font-mono font-semibold text-slate-900">{patient.patientId}</span>
+              </div>
+              <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
+                <span className="text-slate-500">Patient Type</span>
+                {hasPermission('register_patient') ? (
+                  <select
+                    value={patient.patientType || 'OP'}
+                    aria-label="Patient Type"
+                    onChange={(e) => {
+                      patientService.updatePatient(
+                        patient.id,
+                        { patientType: e.target.value as PatientType },
+                        currentUser.name
+                      )
+                      refreshData()
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900"
+                  >
+                    <option value="OP">OP (Out-Patient)</option>
+                    <option value="IP">IP (In-Patient)</option>
+                  </select>
+                ) : (
+                  <span className="font-semibold text-slate-900">{patient.patientType || 'OP'}</span>
+                )}
               </div>
               <div className="flex justify-between py-1.5 border-b border-slate-100">
                 <span className="text-slate-500">Mobile Number</span>

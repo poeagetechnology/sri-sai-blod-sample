@@ -80,8 +80,12 @@ export const testService = {
   },
 
   clearPresetPricing(staffName = 'Admin'): void {
-    const tests = storage.getTests().map((t) => ({ ...t, standardPrice: 0 }))
-    const pkgs = storage.getPackages().map((p) => ({ ...p, price: 0 }))
+    const tests = storage
+      .getTests()
+      .map((t) => ({ ...t, standardPrice: 0, mrp: undefined, ptr: undefined }))
+    const pkgs = storage
+      .getPackages()
+      .map((p) => ({ ...p, price: 0, mrp: undefined, ptr: undefined }))
     storage.saveTests(tests)
     storage.savePackages(pkgs)
     auditService.log(staffName, 'admin', 'CLEAR_PRICING', 'Settings', 'RATE-CARD', 'Cleared preset prices so custom client rates can be entered')

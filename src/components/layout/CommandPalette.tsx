@@ -5,7 +5,7 @@ import {
   User,
   FileText,
   FlaskConical,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   ArrowRight,
   X,
   Download,

@@ -5,7 +5,7 @@ import {
   ClipboardList,
   FlaskConical,
   FileCheck2,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   ArrowUpRight,
   TrendingUp,
   Clock,

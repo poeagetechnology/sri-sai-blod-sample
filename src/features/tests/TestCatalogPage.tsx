@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { Modal } from '@/components/ui/Modal'
 import { formatINR } from '@/lib/utils'
+import { PriceBreakup } from '@/components/pricing/PriceBreakup'
 import { SpecimenTubeType, TestCategory, TestDefinition, TestPackage } from '@/types'
 
 export const TestCatalogPage: React.FC = () => {
@@ -44,6 +45,22 @@ export const TestCatalogPage: React.FC = () => {
   const [testPrice, setTestPrice] = useState('')
   const [testTat, setTestTat] = useState('4')
   const [testMethod, setTestMethod] = useState<'In-House' | 'Outside Lab'>('In-House')
+
+  // MRP / PTR / GST inputs (shared by the test and package modals; only one is open at a time)
+  const [mrpInput, setMrpInput] = useState('')
+  const [ptrInput, setPtrInput] = useState('')
+  const [gstInput, setGstInput] = useState('0')
+
+  const loadPriceInputs = (item?: { mrp?: number; ptr?: number; gstPercent?: number }) => {
+    setMrpInput(item?.mrp !== undefined ? String(item.mrp) : '')
+    setPtrInput(item?.ptr !== undefined ? String(item.ptr) : '')
+    setGstInput(String(item?.gstPercent ?? 0))
+  }
+
+  const readPriceInputs = () => {
+    const optional = (v: string) => (v.trim() === '' ? undefined : Math.max(0, Number(v) || 0))
+    return { mrp: optional(mrpInput), ptr: optional(ptrInput), gstPercent: Number(gstInput) || 0 }
+  }
 
   // Add / Edit Package Modal
   const [pkgModalOpen, setPkgModalOpen] = useState(false)
@@ -85,6 +102,7 @@ export const TestCatalogPage: React.FC = () => {
     setTestPrice('')
     setTestTat('4')
     setTestMethod('In-House')
+    loadPriceInputs()
     setTestModalOpen(true)
   }
 
@@ -98,6 +116,7 @@ export const TestCatalogPage: React.FC = () => {
     setTestPrice(String(test.standardPrice))
     setTestTat(String(test.turnaroundHours))
     setTestMethod(test.processingMethod)
+    loadPriceInputs(test)
     setTestModalOpen(true)
   }
 
@@ -116,6 +135,7 @@ export const TestCatalogPage: React.FC = () => {
           sampleType: testSampleType.trim(),
           tubeType: testTubeType,
           standardPrice: cleanPrice,
+          ...readPriceInputs(),
           turnaroundHours: cleanTat,
           processingMethod: testMethod,
         },
@@ -130,6 +150,7 @@ export const TestCatalogPage: React.FC = () => {
           sampleType: testSampleType.trim(),
           tubeType: testTubeType,
           standardPrice: cleanPrice,
+          ...readPriceInputs(),
           turnaroundHours: cleanTat,
           processingMethod: testMethod,
           isPackage: false,
@@ -159,6 +180,7 @@ export const TestCatalogPage: React.FC = () => {
     setPkgDescription('')
     setPkgFasting(false)
     setPkgTestIds([])
+    loadPriceInputs()
     setPkgModalOpen(true)
   }
 
@@ -170,6 +192,7 @@ export const TestCatalogPage: React.FC = () => {
     setPkgDescription(pkg.description)
     setPkgFasting(Boolean(pkg.fastingRequired))
     setPkgTestIds(pkg.testIds)
+    loadPriceInputs(pkg)
     setPkgModalOpen(true)
   }
 
@@ -183,6 +206,7 @@ export const TestCatalogPage: React.FC = () => {
           code: pkgCode.trim().toUpperCase(),
           name: pkgName.trim(),
           price: cleanPrice,
+          ...readPriceInputs(),
           description: pkgDescription.trim(),
           fastingRequired: pkgFasting,
           testIds: pkgTestIds,
@@ -195,6 +219,7 @@ export const TestCatalogPage: React.FC = () => {
           code: pkgCode.trim().toUpperCase(),
           name: pkgName.trim(),
           price: cleanPrice,
+          ...readPriceInputs(),
           description: pkgDescription.trim(),
           fastingRequired: pkgFasting,
           testIds: pkgTestIds,
@@ -387,6 +412,12 @@ export const TestCatalogPage: React.FC = () => {
                   </div>
                 </CardHeader>
                 <CardContent className="py-2 space-y-2 text-xs">
+                  <PriceBreakup
+                    price={test.standardPrice}
+                    mrp={test.mrp}
+                    ptr={test.ptr}
+                    gstPercent={test.gstPercent}
+                  />
                   <div className="grid grid-cols-2 gap-2 p-2 bg-slate-50 rounded-lg text-[11px]">
                     <div>
                       <span className="text-slate-400 block">Category</span>
@@ -498,6 +529,12 @@ export const TestCatalogPage: React.FC = () => {
                 </CardHeader>
                 <CardContent className="p-5 space-y-4 text-xs">
                   <p className="text-slate-600 leading-relaxed">{pkg.description}</p>
+                  <PriceBreakup
+                    price={pkg.price}
+                    mrp={pkg.mrp}
+                    ptr={pkg.ptr}
+                    gstPercent={pkg.gstPercent}
+                  />
                   <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
                     <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
                       Included Test Profiles:
@@ -584,6 +621,43 @@ export const TestCatalogPage: React.FC = () => {
             onChange={(e) => setTestPrice(e.target.value)}
             required
           />
+
+          <div className="grid grid-cols-3 gap-3">
+            <Input
+              id="test-mrp"
+              label="MRP (₹)"
+              type="number"
+              min={0}
+              placeholder="Optional"
+              value={mrpInput}
+              onChange={(e) => setMrpInput(e.target.value)}
+            />
+            <Input
+              id="test-ptr"
+              label="PTR (₹)"
+              type="number"
+              min={0}
+              placeholder="Optional"
+              value={ptrInput}
+              onChange={(e) => setPtrInput(e.target.value)}
+            />
+            <div>
+              <label htmlFor="test-gst" className="text-xs font-semibold text-slate-700 block mb-1.5">
+                GST (%)
+              </label>
+              <select
+                id="test-gst"
+                value={gstInput}
+                onChange={(e) => setGstInput(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="0">0% Exempt</option>
+                <option value="5">5%</option>
+                <option value="12">12%</option>
+                <option value="18">18%</option>
+              </select>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
@@ -692,6 +766,43 @@ export const TestCatalogPage: React.FC = () => {
             onChange={(e) => setPkgPrice(e.target.value)}
             required
           />
+
+          <div className="grid grid-cols-3 gap-3">
+            <Input
+              id="pkg-mrp"
+              label="MRP (₹)"
+              type="number"
+              min={0}
+              placeholder="Optional"
+              value={mrpInput}
+              onChange={(e) => setMrpInput(e.target.value)}
+            />
+            <Input
+              id="pkg-ptr"
+              label="PTR (₹)"
+              type="number"
+              min={0}
+              placeholder="Optional"
+              value={ptrInput}
+              onChange={(e) => setPtrInput(e.target.value)}
+            />
+            <div>
+              <label htmlFor="pkg-gst" className="text-xs font-semibold text-slate-700 block mb-1.5">
+                GST (%)
+              </label>
+              <select
+                id="pkg-gst"
+                value={gstInput}
+                onChange={(e) => setGstInput(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+              >
+                <option value="0">0% Exempt</option>
+                <option value="5">5%</option>
+                <option value="12">12%</option>
+                <option value="18">18%</option>
+              </select>
+            </div>
+          </div>
 
           <div>
             <label className="text-xs font-semibold text-slate-700 block mb-1.5">

@@ -6,7 +6,7 @@ import {
   Plus,
   Command,
   UserPlus,
-  Receipt,
+  ReceiptIndianRupee as Receipt,
   ClipboardList,
   LogOut,
 } from 'lucide-react'

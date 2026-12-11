@@ -1,6 +1,7 @@
 import { format } from 'date-fns'
 import { Invoice, InvoiceItem, PaymentTransaction, OpdVisit } from '@/types'
 import { storage } from '@/lib/storage'
+import { calculateGst, GstMode } from '@/lib/pricing'
 import { auditService } from './auditService'
 import { orderService } from './orderService'
 import { opdService } from './opdService'
@@ -25,7 +26,7 @@ export const billingService = {
     orderNumber: string,
     items: InvoiceItem[],
     discountAmount: number,
-    taxPercent: number,
+    gstMode: GstMode,
     initialPayment: {
       amount: number
       method: PaymentTransaction['paymentMethod']
@@ -40,7 +41,7 @@ export const billingService = {
 
     const subtotal = items.reduce((sum, item) => sum + item.netPrice, 0)
     const taxableAmount = Math.max(0, subtotal - discountAmount)
-    const taxAmount = Math.round(taxableAmount * (taxPercent / 100))
+    const { taxAmount, taxPercent } = calculateGst(items, discountAmount, gstMode)
     const totalAmount = taxableAmount + taxAmount
 
     const invoiceId = `inv-${Date.now()}-${nextSeq}`
